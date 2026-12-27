@@ -1,4 +1,5 @@
-import { useLayoutEffect, useSyncExternalStore } from "react";
+import { Header, Hero } from "./Home";
+import { useState, useLayoutEffect, useSyncExternalStore } from "react";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -7,7 +8,6 @@ import {
   CodeXml,
   ListChecks,
   GitPullRequest,
-  FlaskConical,
 } from "lucide-react";
 import { catalog, type Lab } from "../content";
 import { load, roles, type Role, type Progress } from "../session";
@@ -97,99 +97,131 @@ function Credits({ lab }: { lab: Lab }) {
     </section>
   );
 }
-function Library() {
-  const entries = labs.map((lab) => ({ lab, p: load(lab) }));
-  const recent = [...entries].sort((a, b) => b.p.visited - a.p.visited);
-  const first = recent.find((e) => next(e.p)) ?? recent[0];
+function recentLab() {
+  const entries = labs
+    .map((lab) => ({ lab, p: load(lab) }))
+    .sort((a, b) => b.p.visited - a.p.visited);
+  return entries.find((e) => next(e.p)) ?? entries[0];
+}
+
+function Library({ directory = false }: { directory?: boolean }) {
+  const [difficulty, setDifficulty] = useState("All");
+  const [search, setSearch] = useState("");
+  const first = recentLab().lab;
+  const filtered = [first, ...labs.filter((l) => l !== first)].filter(
+    (l) =>
+      (difficulty === "All" || difficulty === l.difficulty) &&
+      [l.title, l.concept, l.author.name, l.report].some((v) =>
+        v.toLowerCase().includes(search.trim().toLowerCase()),
+      ),
+  );
   return (
-    <>
-      <div className={s.intro}>
-        <h1>Debugging labs</h1>
-        <p>
-          One bug, four roles. Reproduce it, write a test, fix the code and
-          review a patch.
-        </p>
+    <section
+      className={directory ? s.directory : s.gallery}
+      aria-label="Lab library"
+    >
+      <div className={s.catalogHead}>
+        {directory ? (
+          <h1>Debugging labs</h1>
+        ) : (
+          <>
+            <h2>
+              Choose your next <em>lab.</em>
+            </h2>
+            <a href="#/labs">
+              Explore all labs <ArrowRight />
+            </a>
+          </>
+        )}
       </div>
-      {[first, ...entries.filter((e) => e !== first)].map(({ lab, p }, i) => {
-        const featured = i === 0;
-        const target = !next(p)
-          ? "debrief"
-          : p.visited
-            ? p.lastRole
-            : "detective";
-        return (
-          <article className={featured ? s.feature : s.row} key={lab.id}>
-            <div className={s.art}>
-              <Art kind={lab.view.kind} />
-            </div>
-            <div className={s.summary}>
+      <div className={s.filters}>
+        {["All", ...new Set(labs.map((l) => l.difficulty))].map((d) => (
+          <button
+            key={d}
+            aria-pressed={d === difficulty}
+            onClick={() => setDifficulty(d)}
+          >
+            {d}
+          </button>
+        ))}
+        {directory && (
+          <input
+            type="search"
+            placeholder="Search labs, topics or authors"
+            aria-label="Search labs"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        )}
+      </div>
+      {!filtered.length && (
+        <div role="status">
+          No labs match these filters.{" "}
+          <button
+            onClick={() => {
+              setSearch("");
+              setDifficulty("All");
+            }}
+          >
+            Reset filters
+          </button>
+        </div>
+      )}
+      <div className={s.cards}>
+        {filtered.map((lab) => {
+          const p = load(lab);
+          const target = !next(p)
+            ? "debrief"
+            : p.visited
+              ? p.lastRole
+              : "detective";
+          const verb =
+            target === "debrief"
+              ? lab === first
+                ? "View debrief"
+                : "Debrief"
+              : p.visited
+                ? "Resume"
+                : "Open lab";
+          return (
+            <article className={s.card} key={lab.id}>
+              <div className={s.art}>
+                <Art kind={lab.view.kind} />
+              </div>
               <div className={s.meta}>
-                <b>Lab {number(lab)}</b>
                 {lab.concept}
                 <span>{lab.difficulty}</span>
               </div>
               <h2>
-                <a href={link(lab, target)}>
-                  {featured ? lab.report : lab.title}
-                </a>
+                <a href={link(lab, target)}>{lab.title}</a>
               </h2>
               <div className={s.byline}>
-                {featured && <>{lab.title} </>}
                 <Author lab={lab} />
               </div>
-              {featured && (
-                <div className={s.actions}>
-                  <a
-                    className={s.primary}
-                    href={link(lab, target)}
-                    aria-label={
-                      target === "debrief"
-                        ? "View debrief: " + lab.title
-                        : (p.visited ? "Resume " : "Start investigating: ") +
-                          title(target) +
-                          ": " +
-                          lab.title
-                    }
-                  >
-                    {target === "debrief"
-                      ? "View debrief"
-                      : p.visited
-                        ? "Resume " + title(target)
-                        : "Start investigating"}
-                    <ArrowRight />
-                  </a>
-                  <Count p={p} />
-                </div>
-              )}
-            </div>
-            {!featured && (
-              <div className={s.edge}>
+              <p>{lab.report}</p>
+              <div className={s.cardAction}>
                 <Count p={p} />
                 <a
                   href={link(lab, target)}
                   aria-label={
                     target === "debrief"
-                      ? "Debrief: " + lab.title
+                      ? verb + ": " + lab.title
                       : (p.visited ? "Resume " : "Open lab: ") +
                         title(target) +
                         ": " +
                         lab.title
                   }
                 >
-                  {target === "debrief"
-                    ? "Debrief"
-                    : p.visited
-                      ? "Resume"
-                      : "Open lab"}
+                  {verb}
                   <ArrowRight />
                 </a>
               </div>
-            )}
-            <Tabs lab={lab} p={p} />
-          </article>
-        );
-      })}
-    </>
+              <Tabs lab={lab} p={p} />
+            </article>
+          );
+        })}
+      </div>
+    </section>
   );
 }
 export function Diff({ lab, source }: { lab: Lab; source: string }) {
@@ -333,7 +365,18 @@ function Contribute() {
 }
 // The page and its title both come from the hash, so they cannot disagree.
 function resolve(hash: string) {
-  if (hash === "#/") return { heading: "Debugging labs", page: <Library /> };
+  if (hash === "#/labs")
+    return { heading: "Debugging labs", page: <Library directory /> };
+  if (["#/", "#/how", "#/faq"].includes(hash))
+    return {
+      heading: "Debugging labs",
+      page: (
+        <>
+          <Hero />
+          <Library />
+        </>
+      ),
+    };
   if (hash === "#/contribute")
     return { heading: "Contribute a lab", page: <Contribute /> };
   const match = /^#\/lab\/([^/]+)\/([^/]+)$/.exec(hash);
@@ -371,6 +414,7 @@ export function App() {
   // This rechecks the hash after subscribing, so an early change is not lost.
   const hash = useSyncExternalStore(onHashChange, currentHash);
   const { heading, page } = resolve(hash);
+  const recent = recentLab();
   useLayoutEffect(() => {
     const h = document.querySelector("h1");
     if (h) {
@@ -382,28 +426,20 @@ export function App() {
   }, [hash, heading]);
   return (
     <>
-      <header className={s.header}>
-        <nav aria-label="Main">
-          <a className={s.logo} href="#/">
-            <FlaskConical />
-            BreakLab
-          </a>
-          <a href="#/" aria-current={hash === "#/" ? "page" : undefined}>
-            Labs
-          </a>
-          <a
-            href="#/contribute"
-            aria-current={hash === "#/contribute" ? "page" : undefined}
-          >
-            Contribute
-          </a>
-          <a href={repo}>
-            GitHub
-            <ArrowUpRight />
-          </a>
-        </nav>
-      </header>
-      <main key={hash}>{page}</main>
+      <Header
+        hash={hash}
+        resume={
+          recent.p.visited
+            ? link(recent.lab, next(recent.p) ? recent.p.lastRole : "debrief")
+            : undefined
+        }
+      />
+      <main
+        className={["#/", "#/how", "#/faq"].includes(hash) ? s.home : undefined}
+        key={hash}
+      >
+        {page}
+      </main>
       <footer>
         BreakLab · JavaScript practice{" "}
         <span>Progress stays in this browser</span>
