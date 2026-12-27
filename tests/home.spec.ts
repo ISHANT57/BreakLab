@@ -1,5 +1,59 @@
 import { expect, test } from "@playwright/test";
 
+test("a horizontal swipe changes roles while vertical scrolling preserves selection", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  const art = page.getByRole("img", { name: /Illustration/ });
+  const swipe = async (x: number, y: number) => {
+    await art.dispatchEvent("pointerdown", {
+      pointerType: "touch",
+      clientX: 210,
+      clientY: 100,
+    });
+    await art.dispatchEvent("pointerup", {
+      pointerType: "touch",
+      clientX: x,
+      clientY: y,
+    });
+  };
+  await swipe(200, 200);
+  await expect(art).toHaveAttribute("src", "/roles/detective.webp");
+  await swipe(90, 110);
+  await expect(art).toHaveAttribute("src", "/roles/tester.webp", {
+    timeout: 1500,
+  });
+});
+
+test("section navigation and FAQ work with browser history", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: "How it works", exact: true }).click();
+  await expect(page.locator("#how")).toBeFocused({ timeout: 2000 });
+  await expect(page.locator("#how")).toBeInViewport();
+  await page.getByRole("link", { name: "FAQ", exact: true }).click();
+  await expect(page.locator("#faq")).toBeFocused();
+  await page.getByText("Where is my progress saved?").click();
+  await expect(page.getByText(/current browser profile/)).toBeVisible();
+  await page.goBack();
+  await expect(page.locator("#how")).toBeFocused();
+});
+
+test("contributors can find people and event instructions", async ({
+  page,
+}) => {
+  await page.goto("/#/contribute");
+  await expect(page.getByRole("link", { name: "ECWoC 2027" })).toBeVisible({
+    timeout: 2000,
+  });
+  await expect(page.getByRole("link", { name: "SWoC 2027" })).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Bhavnoor9407" }),
+  ).toHaveAttribute("href", "https://github.com/Bhavnoor9407");
+});
+
 test("selecting a role synchronizes artwork, task and destination", async ({
   page,
 }) => {

@@ -1,4 +1,4 @@
-import { Header, Hero } from "./Home";
+import { Guide, Header, Hero } from "./Home";
 import { useState, useLayoutEffect, useSyncExternalStore } from "react";
 import {
   ArrowRight,
@@ -327,6 +327,13 @@ function Debrief({ lab }: { lab: Lab }) {
   );
 }
 function Contribute() {
+  const people = new Map(
+    labs.flatMap((lab) =>
+      [lab.author, ...(lab.credits ?? [])].map(
+        (person) => [person.url, person.name] as const,
+      ),
+    ),
+  );
   return (
     <article className={s.paper}>
       <span className={s.meta}>Open source</span>
@@ -341,6 +348,15 @@ function Contribute() {
         </a>
         <a href={repo + "/issues"}>Browse issues</a>
       </div>
+      <h2>Join an existing issue</h2>
+      <p>
+        Explore <a href={repo + "/labels/ECWoC%202027"}>ECWoC 2027</a> or{" "}
+        <a href={repo + "/labels/SWoC%202027"}>SWoC 2027</a>. Post{" "}
+        <code>/assign</code> on its own on an unassigned issue labeled{" "}
+        <a href={repo + "/labels/self-assign"}>self-assign</a>. Wait for
+        confirmation before starting. You can hold three open issues across both
+        programs. Post <code>/unassign</code> to free a slot.
+      </p>
       <h2>Inside a lab folder</h2>
       <p>
         Copy the{" "}
@@ -360,6 +376,15 @@ function Contribute() {
       <a href={repo + "/blob/main/CONTRIBUTING.md"}>
         Read the author guide <ArrowUpRight />
       </a>
+      <h2>Lab authors and contributors</h2>
+      <div className={s.people}>
+        {Array.from(people, ([url, name]) => (
+          <a key={url} href={url}>
+            {name}
+            <ArrowUpRight />
+          </a>
+        ))}
+      </div>
     </article>
   );
 }
@@ -374,6 +399,7 @@ function resolve(hash: string) {
         <>
           <Hero />
           <Library />
+          <Guide />
         </>
       ),
     };
@@ -416,13 +442,18 @@ export function App() {
   const { heading, page } = resolve(hash);
   const recent = recentLab();
   useLayoutEffect(() => {
-    const h = document.querySelector("h1");
+    const section =
+      hash === "#/how" || hash === "#/faq"
+        ? document.getElementById(hash.slice(2))
+        : null;
+    const h = section ?? document.querySelector("h1");
     if (h) {
       h.tabIndex = -1;
       h.focus({ preventScroll: true });
     }
     document.title = heading + " · BreakLab";
-    window.scrollTo(0, 0);
+    if (section) section.scrollIntoView();
+    else window.scrollTo(0, 0);
   }, [hash, heading]);
   return (
     <>
@@ -436,12 +467,14 @@ export function App() {
       />
       <main
         className={["#/", "#/how", "#/faq"].includes(hash) ? s.home : undefined}
-        key={hash}
+        key={["#/", "#/how", "#/faq"].includes(hash) ? "home" : hash}
       >
         {page}
       </main>
       <footer>
-        BreakLab · JavaScript practice{" "}
+        <a href="#/">BreakLab</a>
+        <a href={repo + "/issues"}>Issues</a>
+        <a href={repo + "/blob/main/LICENSE"}>MIT license</a>
         <span>Progress stays in this browser</span>
       </footer>
     </>

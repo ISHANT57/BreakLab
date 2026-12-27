@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -62,17 +62,32 @@ const links = [
 export function Header({ hash, resume }: { hash: string; resume?: string }) {
   const [open, setOpen] = useState(false);
   const menu = useRef<HTMLButtonElement>(null);
+  const header = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    function dismissOutside(event: Event) {
+      if (
+        event.target instanceof Node &&
+        !header.current?.contains(event.target)
+      )
+        setOpen(false);
+    }
+    document.addEventListener("pointerdown", dismissOutside);
+    document.addEventListener("focusin", dismissOutside);
+    return () => {
+      document.removeEventListener("pointerdown", dismissOutside);
+      document.removeEventListener("focusin", dismissOutside);
+    };
+  }, [open]);
   return (
     <header
+      ref={header}
       className={h.header}
       onKeyDown={(e) => {
         if (e.key === "Escape" && open) {
           setOpen(false);
           menu.current?.focus();
         }
-      }}
-      onBlur={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false);
       }}
     >
       <nav
@@ -97,7 +112,10 @@ export function Header({ hash, resume }: { hash: string; resume?: string }) {
           aria-label="Menu"
           aria-expanded={open}
           aria-controls="site-links"
-          onClick={() => setOpen(!open)}
+          onClick={() => {
+            menu.current?.focus();
+            setOpen(!open);
+          }}
         >
           {open ? <X /> : <Menu />}
         </button>
@@ -120,8 +138,107 @@ export function Header({ hash, resume }: { hash: string; resume?: string }) {
   );
 }
 
+export function Guide() {
+  return (
+    <>
+      <section className={h.guide} aria-labelledby="how">
+        <h2 id="how" tabIndex={-1}>
+          How it <em>works.</em>
+        </h2>
+        <div className={h.journey}>
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 1000 120"
+            preserveAspectRatio="none"
+          >
+            <path
+              d="M0 25 Q125 -10 250 60 T500 60 T750 60 Q875 130 1000 95"
+              pathLength="1"
+            />
+          </svg>
+          {roles.map((role, i) => {
+            const { icon: Icon, name } = profiles[role];
+            return (
+              <a key={role} href={"#/lab/vanishing-cart/" + role}>
+                <span className={h.icon} data-role={role}>
+                  <Icon />
+                </span>
+                <strong>{name}</strong>
+                {
+                  [
+                    "Add two notebooks. Reload the shop and trace where they disappeared.",
+                    "Turn those steps into a test that expects two notebooks after reload.",
+                    "Repair the cart and check that empty carts still stay empty.",
+                    "A patch puts one notebook back. Would you approve it?",
+                  ][i]
+                }
+              </a>
+            );
+          })}
+        </div>
+      </section>
+      <section className={h.community}>
+        <div>
+          <h2>
+            Bring a bug to <em>BreakLab.</em>
+          </h2>
+          <p>Turn a tricky bug into someone’s first debugging lesson.</p>
+          <a href="#/contribute">
+            Contribute a lab <ArrowRight />
+          </a>
+        </div>
+        <img
+          loading="lazy"
+          src="/roles/tester.webp"
+          alt=""
+          width="1040"
+          height="892"
+        />
+      </section>
+      <section className={h.questions} aria-labelledby="faq">
+        <h2 id="faq" tabIndex={-1}>
+          Frequently <em>asked.</em>
+        </h2>
+        <details>
+          <summary>Do I need to know JavaScript?</summary>
+          <p>
+            Start with Detective to reproduce a bug, or build a test from a list
+            of actions in Tester. Only Developer asks you to write JavaScript.
+          </p>
+        </details>
+        <details>
+          <summary>Where is my progress saved?</summary>
+          <p>
+            Your drafts and progress live in your current browser profile on
+            this device. If storage is blocked, copy your work before leaving
+            the tab.
+          </p>
+        </details>
+        <details>
+          <summary>How do I unlock the debrief?</summary>
+          <p>
+            Complete all four roles in any order. If you change your code or
+            accept a new test, run Developer checks again.
+          </p>
+        </details>
+        <details>
+          <summary>Can I create my own lab?</summary>
+          <p>
+            Yes. Start with an example of a failure and a nearby case that
+            works. <a href="#/contribute">Read the contribution steps</a>.
+          </p>
+        </details>
+        <a className={h.browse} href="#/labs">
+          Find a lab <ArrowRight />
+        </a>
+      </section>
+    </>
+  );
+}
+
 export function Hero() {
   const [index, select] = useState(0);
+  const touch = useRef<{ x: number; y: number; id: number } | null>(null);
   const role = roles[index];
   const profile = profiles[role];
   const picture = "/roles/" + role + ".webp";
@@ -131,8 +248,7 @@ export function Hero() {
     <section className={h.hero}>
       <div className={h.intro}>
         <h1>
-          Learn to debug{" "}
-          <br />
+          Learn to debug <br />
           <em>by fixing</em> <span>broken apps.</span>
         </h1>
         <p>Pick a role and follow a bug from report to repair.</p>
@@ -199,6 +315,28 @@ export function Hero() {
           <img
             key={role}
             src={picture}
+            draggable={false}
+            onPointerDown={(event) => {
+              if (event.pointerType === "touch")
+                touch.current = {
+                  x: event.clientX,
+                  y: event.clientY,
+                  id: event.pointerId,
+                };
+            }}
+            onPointerCancel={() => {
+              touch.current = null;
+            }}
+            onPointerUp={(event) => {
+              const start = touch.current;
+              touch.current = null;
+              if (!start || start.id !== event.pointerId) return;
+              const dx = event.clientX - start.x;
+              if (
+                Math.abs(dx) > Math.max(45, Math.abs(event.clientY - start.y))
+              )
+                move(dx < 0 ? 1 : -1);
+            }}
             alt={
               "Illustration of the " + profile.name + " investigating the cart"
             }
