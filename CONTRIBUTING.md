@@ -86,6 +86,26 @@ used by the existing pull request.
 
 The existing pull request updates automatically. Do not open a replacement PR.
 
+## Understand workflow approval and check status
+
+BreakLab uses the least restrictive approval policy for public forks.
+Contributors who are new to GitHub and have not contributed merged work
+to BreakLab may still need a maintainer to approve their workflow run.
+
+Open your pull request and inspect its Checks tab or merge status panel.
+
+- **Awaiting approval:** A maintainer with write access must approve
+  the workflow before it can run. This is not a test failure.
+- **Queued:** The job is waiting to start. Allow it time to run.
+- **Failed:** A check has finished unsuccessfully. Open the job logs
+  to identify the error and reproduce it locally where possible.
+
+If approval is required, leave one polite comment on your pull request
+requesting workflow approval. Include the affected workflow or run link.
+Do not repeatedly request approval or push unchanged commits to rerun CI.
+
+See GitHub's [workflow approval guide](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/approve-runs-from-forks).
+
 ## Trace a failed browser check
 
 Open the failing job in **Checks** and expand the Playwright step. For example, in
