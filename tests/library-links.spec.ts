@@ -247,6 +247,11 @@ async function completeVisited(page: Page) {
       action: { type: "search", id: 1, query: "dune" },
       value: "0",
     },
+    "remove-wipes-line": {
+      field: "cart.notebook",
+      action: { type: "remove", sku: "pencil" },
+      value: "0",
+    },
 
   };
   await page.evaluate((saved) => {
